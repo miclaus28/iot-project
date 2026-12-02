@@ -1,9 +1,10 @@
-"""One-off: load the last days of hourly history into PostgreSQL.
+"""One-off: load the last days of hourly history into the XML history and PostgreSQL.
 
-The regular poll only ever sees the current hour, so a fresh database starts
-empty. This fetches the API's hourly series instead and inserts every past
-hour that is not stored yet; hours already collected are left as they are,
-and forecast hours (later than now) are skipped.
+The regular poll only ever sees the current hour, so a fresh history starts
+empty. This fetches the API's hourly series instead and adds every past hour
+that is not stored yet, to the XML history file and (if POSTGRES_HOST is set)
+to the database; hours already collected are left as they are, and forecast
+hours (later than now) are skipped.
 
     docker compose run --rm air-quality-collector air-quality-backfill --days 7
 """
@@ -19,6 +20,7 @@ from air_quality_collector import PARAMETERS
 from air_quality_collector.client import FetchError, build_history_url, fetch_url
 from air_quality_collector.config import ConfigError, Settings
 from air_quality_collector.database import Database, DatabaseError, parse_measured_at
+from air_quality_collector.storage import PayloadError, append_history
 
 MAX_PAST_DAYS = 92  # Open-Meteo's limit for past_days
 
@@ -56,9 +58,6 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"configuration error: {exc}", file=sys.stderr)
         return 2
-    if not settings.postgres_host:
-        print("POSTGRES_HOST is not set: nowhere to store the history", file=sys.stderr)
-        return 2
 
     try:
         payload = fetch_url(build_history_url(settings, args.days), settings)
@@ -67,6 +66,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"fetching history failed: {exc}", file=sys.stderr)
         return 1
 
+    first, last = (rows[0]["time"], rows[-1]["time"]) if rows else ("-", "-")
+    print(f"{len(rows)} hours from {first} to {last}")
+
+    try:
+        added = append_history(
+            settings.history_path, rows, settings.latitude, settings.longitude, overwrite=False
+        )
+    except (PayloadError, OSError) as exc:
+        print(f"writing {settings.history_path} failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"{settings.history_path}: {added} added, {len(rows) - added} already there")
+
+    if not settings.postgres_host:
+        print("POSTGRES_HOST is not set: PostgreSQL skipped")
+        return 0
     database = Database(settings)
     inserted = 0
     try:
@@ -77,9 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     finally:
         database.close()
-    first, last = (rows[0]["time"], rows[-1]["time"]) if rows else ("-", "-")
-    print(f"{len(rows)} hours from {first} to {last}: {inserted} inserted, "
-          f"{len(rows) - inserted} already stored")
+    print(f"PostgreSQL: {inserted} inserted, {len(rows) - inserted} already stored")
     return 0
 
 

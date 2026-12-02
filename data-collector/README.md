@@ -1,15 +1,16 @@
 # air-quality-collector
 
 Polls the [Open-Meteo air quality API](https://open-meteo.com/en/docs/air-quality-api)
-on a fixed interval, keeps two files up to date in a Docker volume and stores
-the history in PostgreSQL:
+on a fixed interval, keeps three files up to date in the `data/` folder next to
+`docker-compose.yml` and stores the history in PostgreSQL:
 
 | File               | Content                                                    |
 |--------------------|------------------------------------------------------------|
 | `air_quality.json` | The whole raw API response, byte for byte                  |
 | `air_quality.xml`  | Only `european_aqi`, `pm2_5` and `pm10`, built from the JSON |
+| `air_quality_history.xml` | Every collected hour, oldest first (see below)     |
 
-Both files are overwritten on every poll (atomically, so readers never see a partial file).
+All files are rewritten on every poll (atomically, so readers never see a partial file).
 
 ```xml
 <?xml version='1.0' encoding='utf-8'?>
@@ -21,6 +22,21 @@ Both files are overwritten on every poll (atomically, so readers never see a par
 ```
 
 `time` is the hour the values belong to, as reported by the API (GMT).
+
+`air_quality_history.xml` gains one `<measurement>` per hour and location. The
+API returns the same hour on every poll within it, so a repeated poll replaces
+that hour's entry with the newest values instead of adding a duplicate:
+
+```xml
+<air_quality_history>
+  <measurement time="2026-11-25T00:00" latitude="46.7712" longitude="23.6236">
+    <european_aqi unit="EAQI">21</european_aqi>
+    <pm2_5 unit="μg/m³">5.7</pm2_5>
+    <pm10 unit="μg/m³">6.9</pm10>
+  </measurement>
+  ...
+</air_quality_history>
+```
 
 Because the files only hold the latest reading, every successful poll is also
 stored in PostgreSQL, in the `air_quality_measurements` table:
@@ -43,19 +59,22 @@ Run from the repository root, where `docker-compose.yml` and `.env` live:
 
 ```sh
 cp .env.example .env        # already done if .env exists
+mkdir -p data && sudo chown 1000:1000 data   # the collector runs as uid 1000
 docker compose up -d --build
 docker compose logs -f air-quality-collector
-docker compose exec air-quality-collector cat /data/air_quality.xml
+cat data/air_quality.xml
 docker compose exec postgres sh -c \
   'psql -U $POSTGRES_USER -d $POSTGRES_DB -c "SELECT * FROM air_quality_measurements ORDER BY measured_at"'
 ```
 
-The files live in the named volume `air_quality_data`. Another service in the
-stack reads them by mounting the same volume:
+The files live in `./data` on the host, bind-mounted at `/data` in the
+container. If Docker creates the folder itself it belongs to root and the
+collector cannot write to it, hence the `chown` above. Another service in the
+stack reads the files by mounting the same folder:
 
 ```yaml
     volumes:
-      - air_quality_data:/data:ro
+      - ./data:/data:ro
 ```
 
 The database lives in the named volume `postgres_data`. Other services in the
@@ -102,8 +121,8 @@ text states the same thresholds, so change both together. Restart Grafana
 
 ### Loading past days
 
-The regular poll only stores the current hour, so a new database starts empty.
-To fill in the hourly history the API still has (up to 92 days back):
+The regular poll only stores the current hour, so a new database and XML history
+start empty. To fill both in with the hourly history the API still has (up to 92 days back):
 
 ```sh
 docker compose run --rm air-quality-collector air-quality-backfill --days 7
@@ -121,6 +140,7 @@ Hours that are already stored are left untouched, so it is safe to run again.
 | `REQUEST_TIMEOUT_SECONDS` | `10`                                                     | Per-request timeout             |
 | `JSON_FILENAME`           | `air_quality.json`                                       | Raw response file name          |
 | `XML_FILENAME`            | `air_quality.xml`                                        | Reduced file name               |
+| `HISTORY_FILENAME`        | `air_quality_history.xml`                                | XML history file name           |
 | `LOG_LEVEL`               | `INFO`                                                   | `DEBUG`/`INFO`/`WARNING`/`ERROR` |
 | `POSTGRES_DB`             | `air_quality`                                            | Database name                   |
 | `POSTGRES_USER`           | `air_quality`                                            | Database user                   |
@@ -171,13 +191,14 @@ uv run ruff check
 ```
 ├── docker-compose.yml          collector and postgres services, volumes, healthchecks
 ├── .env / .env.example         runtime settings
+├── data/                       output files (git-ignored), mounted at /data
 └── data-collector/
     ├── pyproject.toml          project metadata, entry points, dev tools
     ├── Dockerfile              multi-stage build with uv, non-root runtime
     ├── src/air_quality_collector/
     │   ├── config.py           settings from environment variables
     │   ├── client.py           HTTP request to Open-Meteo
-    │   ├── storage.py          raw JSON file, JSON -> XML conversion
+    │   ├── storage.py          raw JSON file, JSON -> XML conversion, XML history
     │   ├── database.py         PostgreSQL table and upsert
     │   ├── main.py             polling loop and signal handling
     │   └── healthcheck.py      container healthcheck

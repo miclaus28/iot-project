@@ -1,6 +1,6 @@
-"""Persistence: the raw JSON response and the reduced XML document.
+"""Persistence: the raw JSON response, the reduced XML document and the XML history.
 
-Both files are replaced atomically (write to a temp file, then rename), so a
+All files are replaced atomically (write to a temp file, then rename), so a
 reader in another container never sees a half-written file.
 """
 
@@ -87,3 +87,69 @@ def convert_json_to_xml(json_path: Path, xml_path: Path) -> dict[str, Any]:
     _atomic_write(xml_path, build_xml(payload))
     current = payload["current"]
     return {"time": current.get("time"), **{name: current[name] for name in PARAMETERS}}
+
+
+# Units of the history entries; the API reports EAQI without a unit.
+HISTORY_UNITS = {"european_aqi": "EAQI", "pm2_5": "μg/m³", "pm10": "μg/m³"}
+
+
+def _history_key(element: ET.Element) -> tuple[str, str, str]:
+    return (element.get("time", ""), element.get("latitude", ""), element.get("longitude", ""))
+
+
+def append_history(
+    path: Path,
+    rows: list[dict[str, Any]],
+    latitude: float,
+    longitude: float,
+    *,
+    overwrite: bool = True,
+) -> int:
+    """Add readings to the XML history file, one <measurement> per hour and location.
+
+    <air_quality_history>
+      <measurement time="2026-11-04T20:00" latitude="46.7712" longitude="23.6236">
+        <european_aqi unit="EAQI">34</european_aqi>
+        <pm2_5 unit="μg/m³">8.4</pm2_5>
+        <pm10 unit="μg/m³">18.2</pm10>
+      </measurement>
+      ...
+    </air_quality_history>
+
+    The API repeats the current hour on every poll within it, so an hour that
+    is already in the file is replaced with the newer values (or, with
+    overwrite=False, as the backfill does, left as it is). Entries are kept in
+    time order. Returns how many entries were added or replaced.
+    """
+    entries: dict[tuple[str, str, str], ET.Element] = {}
+    if path.exists():
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError as exc:
+            raise PayloadError(f"{path} is not valid XML, not touching it: {exc}") from exc
+        for element in root.findall("measurement"):
+            entries[_history_key(element)] = element
+
+    changed = 0
+    for row in rows:
+        element = ET.Element(
+            "measurement",
+            time=str(row["time"]),
+            latitude=str(latitude),
+            longitude=str(longitude),
+        )
+        key = _history_key(element)
+        if key in entries and not overwrite:
+            continue
+        for name in PARAMETERS:
+            child = ET.SubElement(element, name, unit=HISTORY_UNITS[name])
+            child.text = str(row[name])
+        entries[key] = element
+        changed += 1
+
+    if changed:
+        root = ET.Element("air_quality_history")
+        root.extend(entries[key] for key in sorted(entries))
+        ET.indent(root)
+        _atomic_write(path, ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n")
+    return changed

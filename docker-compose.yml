@@ -13,7 +13,10 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
     volumes:
-      - air_quality_data:/data
+      # ./data on the host (next to this file): the JSON, latest XML and XML history.
+      # The container runs as uid 1000, so the folder must be writable by it:
+      #   mkdir -p data && sudo chown 1000:1000 data
+      - ./data:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -91,7 +94,3 @@ services:
 volumes:
   postgres_data:
   grafana_data:
-  # Other services in the stack can mount this (read-only) to consume the files:
-  #   volumes:
-  #     - air_quality_data:/data:ro
-  air_quality_data:

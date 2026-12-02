@@ -45,6 +45,7 @@ class Settings:
     data_dir: Path = Path("data")
     json_filename: str = "air_quality.json"
     xml_filename: str = "air_quality.xml"
+    history_filename: str = "air_quality_history.xml"
     log_level: str = "INFO"
     # PostgreSQL history. An empty host disables it: only the files are written.
     postgres_host: str = ""
@@ -60,6 +61,10 @@ class Settings:
     @property
     def xml_path(self) -> Path:
         return self.data_dir / self.xml_filename
+
+    @property
+    def history_path(self) -> Path:
+        return self.data_dir / self.history_filename
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -78,6 +83,7 @@ class Settings:
             data_dir=Path(_text(env, "DATA_DIR", str(d.data_dir))),
             json_filename=_text(env, "JSON_FILENAME", d.json_filename),
             xml_filename=_text(env, "XML_FILENAME", d.xml_filename),
+            history_filename=_text(env, "HISTORY_FILENAME", d.history_filename),
             log_level=_text(env, "LOG_LEVEL", d.log_level).upper(),
             postgres_host=_text(env, "POSTGRES_HOST", d.postgres_host),
             postgres_port=int(

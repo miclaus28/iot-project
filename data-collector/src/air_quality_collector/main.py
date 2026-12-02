@@ -11,13 +11,20 @@ import time
 from air_quality_collector.client import FetchError, build_url, fetch_raw
 from air_quality_collector.config import ConfigError, Settings
 from air_quality_collector.database import Database, DatabaseError
-from air_quality_collector.storage import PayloadError, convert_json_to_xml, save_raw_json
+from air_quality_collector.storage import (
+    PayloadError,
+    append_history,
+    convert_json_to_xml,
+    save_raw_json,
+)
 
 log = logging.getLogger("air_quality_collector")
 
 
 def collect_once(settings: Settings, database: Database | None = None) -> bool:
-    """Run one fetch -> JSON -> XML (-> PostgreSQL) cycle. Returns True on success.
+    """Run one fetch -> JSON -> XML -> XML history (-> PostgreSQL) cycle.
+
+    Returns True on success.
 
     A failed cycle leaves the previous files in place. The database is written
     last, so a database failure never affects the files.
@@ -26,6 +33,7 @@ def collect_once(settings: Settings, database: Database | None = None) -> bool:
         raw = fetch_raw(settings)
         save_raw_json(raw, settings.json_path)
         values = convert_json_to_xml(settings.json_path, settings.xml_path)
+        append_history(settings.history_path, [values], settings.latitude, settings.longitude)
     except (FetchError, PayloadError) as exc:
         log.error("collection failed: %s", exc)
         return False
@@ -74,11 +82,12 @@ def main() -> int:
         signal.signal(signum, lambda *_: stop.set())
 
     log.info(
-        "starting: every %gs, %s -> %s, %s",
+        "starting: every %gs, %s -> %s, %s, %s",
         settings.poll_interval_seconds,
         build_url(settings),
         settings.json_path,
         settings.xml_path,
+        settings.history_path,
     )
     database = Database(settings) if settings.postgres_host else None
     if database is None:

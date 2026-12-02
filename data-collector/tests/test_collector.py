@@ -19,6 +19,7 @@ from air_quality_collector.database import (
 )
 from air_quality_collector.storage import (
     PayloadError,
+    append_history,
     build_xml,
     convert_json_to_xml,
     save_raw_json,
@@ -221,3 +222,38 @@ def test_database_backfill_never_overwrites():
         connect.return_value.execute.return_value.rowcount = 0
         assert database.save(VALUES, overwrite=False) is False
     assert connect.return_value.execute.call_args.args[0] == INSERT_MISSING
+
+
+def test_history_keeps_one_entry_per_hour_in_time_order(tmp_path):
+    path = tmp_path / "history.xml"
+    later = {**VALUES, "time": "2026-11-04T21:00"}
+    assert append_history(path, [later], 46.7712, 23.6236) == 1
+    assert append_history(path, [VALUES], 46.7712, 23.6236) == 1
+    # Same hour again: replaced with the newer values.
+    assert append_history(path, [{**later, "european_aqi": 50}], 46.7712, 23.6236) == 1
+    # The backfill never replaces an hour that is there.
+    assert append_history(path, [{**VALUES, "pm10": 1}], 46.7712, 23.6236, overwrite=False) == 0
+
+    root = ET.parse(path).getroot()
+    assert root.tag == "air_quality_history"
+    entries = root.findall("measurement")
+    assert [e.get("time") for e in entries] == ["2026-11-04T20:00", "2026-11-04T21:00"]
+    assert entries[0].find("pm10").text == "18.2"
+    assert entries[1].find("european_aqi").text == "50"
+    assert entries[0].get("latitude") == "46.7712"
+
+
+def test_history_refuses_to_overwrite_a_corrupt_file(tmp_path):
+    path = tmp_path / "history.xml"
+    path.write_text("<air_quality_history>")
+    with pytest.raises(PayloadError):
+        append_history(path, [VALUES], 46.7712, 23.6236)
+    assert path.read_text() == "<air_quality_history>"
+
+
+def test_collect_once_appends_to_history(tmp_path):
+    settings = Settings(data_dir=tmp_path)
+    with mock.patch.object(main_module, "fetch_raw", return_value=RAW):
+        assert main_module.collect_once(settings) is True
+        assert main_module.collect_once(settings) is True
+    assert len(ET.parse(settings.history_path).getroot().findall("measurement")) == 1
