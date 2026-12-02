@@ -1,14 +1,17 @@
 [project]
 name = "air-quality-collector"
 version = "0.1.0"
-description = "Polls the Open-Meteo air quality API and stores european_aqi, pm2_5 and pm10 as JSON and XML."
+description = "Polls the Open-Meteo air quality API and stores european_aqi, pm2_5 and pm10 as JSON, XML and PostgreSQL rows."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.2",
+]
 
 [project.scripts]
 air-quality-collector = "air_quality_collector.main:main"
 air-quality-healthcheck = "air_quality_collector.healthcheck:main"
+air-quality-backfill = "air_quality_collector.backfill:main"
 
 [dependency-groups]
 dev = [

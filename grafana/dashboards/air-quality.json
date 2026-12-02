@@ -1,0 +1,970 @@
+{
+  "uid": "air-quality",
+  "title": "Air quality",
+  "tags": [
+    "air-quality",
+    "open-meteo"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "schemaVersion": 41,
+  "version": 7,
+  "templating": {
+    "list": [
+      {
+        "name": "location",
+        "label": "Location (lat,lon)",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "air-quality-postgres"
+        },
+        "query": "SELECT DISTINCT concat(latitude, ',', longitude) FROM air_quality_measurements ORDER BY 1",
+        "definition": "SELECT DISTINCT concat(latitude, ',', longitude) FROM air_quality_measurements ORDER BY 1",
+        "refresh": 2,
+        "multi": false,
+        "includeAll": false,
+        "sort": 1,
+        "current": {},
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 11,
+      "type": "gauge",
+      "title": "EAQI (latest)",
+      "description": "Latest hourly EAQI on its scale, coloured by EAQI band. Email alert threshold: EAQI above 40 (start of the \"moderate\" band); an email is sent when the latest value goes above it, and again when it drops back.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT european_aqi AS \"EAQI\"\nFROM air_quality_measurements\nWHERE concat(latitude, ',', longitude) = '${location}'\nORDER BY measured_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "max": 120,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 60
+              },
+              {
+                "color": "#960032",
+                "value": 80
+              },
+              {
+                "color": "#7d2181",
+                "value": 100
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 12,
+      "type": "gauge",
+      "title": "PM2.5 (latest)",
+      "description": "Latest hourly PM2.5 on its scale, coloured by EAQI band. Email alert threshold: PM2.5 above 20 μg/m³ (start of the \"moderate\" band); an email is sent when the latest value goes above it, and again when it drops back.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT pm2_5 AS \"PM2.5\"\nFROM air_quality_measurements\nWHERE concat(latitude, ',', longitude) = '${location}'\nORDER BY measured_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 10
+              },
+              {
+                "color": "#f0e641",
+                "value": 20
+              },
+              {
+                "color": "#ff5050",
+                "value": 25
+              },
+              {
+                "color": "#960032",
+                "value": 50
+              },
+              {
+                "color": "#7d2181",
+                "value": 75
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 13,
+      "type": "gauge",
+      "title": "PM10 (latest)",
+      "description": "Latest hourly PM10 on its scale, coloured by EAQI band. Email alert threshold: PM10 above 40 μg/m³ (start of the \"moderate\" band); an email is sent when the latest value goes above it, and again when it drops back.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT pm10 AS \"PM10\"\nFROM air_quality_measurements\nWHERE concat(latitude, ',', longitude) = '${location}'\nORDER BY measured_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 200,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 50
+              },
+              {
+                "color": "#960032",
+                "value": 100
+              },
+              {
+                "color": "#7d2181",
+                "value": 150
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "gauge",
+      "title": "EAQI (average over time range)",
+      "description": "Mean of the hourly EAQI values in the selected time range, coloured by its EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT avg(european_aqi) AS \"EAQI\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "max": 120,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 60
+              },
+              {
+                "color": "#960032",
+                "value": 80
+              },
+              {
+                "color": "#7d2181",
+                "value": 100
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "type": "gauge",
+      "title": "PM2.5 (average over time range)",
+      "description": "Mean of the hourly PM2.5 values in the selected time range, coloured by its EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT avg(pm2_5) AS \"PM2.5\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 10
+              },
+              {
+                "color": "#f0e641",
+                "value": 20
+              },
+              {
+                "color": "#ff5050",
+                "value": 25
+              },
+              {
+                "color": "#960032",
+                "value": 50
+              },
+              {
+                "color": "#7d2181",
+                "value": 75
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "type": "gauge",
+      "title": "PM10 (average over time range)",
+      "description": "Mean of the hourly PM10 values in the selected time range, coloured by its EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT avg(pm10) AS \"PM10\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 200,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 50
+              },
+              {
+                "color": "#960032",
+                "value": 100
+              },
+              {
+                "color": "#7d2181",
+                "value": 150
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 14,
+      "type": "gauge",
+      "title": "EAQI (peak over time range)",
+      "description": "Highest hourly EAQI in the selected time range, coloured by EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT max(european_aqi) AS \"EAQI\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "max": 120,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 60
+              },
+              {
+                "color": "#960032",
+                "value": 80
+              },
+              {
+                "color": "#7d2181",
+                "value": 100
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 15,
+      "type": "gauge",
+      "title": "PM2.5 (peak over time range)",
+      "description": "Highest hourly PM2.5 in the selected time range, coloured by EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT max(pm2_5) AS \"PM2.5\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 10
+              },
+              {
+                "color": "#f0e641",
+                "value": 20
+              },
+              {
+                "color": "#ff5050",
+                "value": 25
+              },
+              {
+                "color": "#960032",
+                "value": 50
+              },
+              {
+                "color": "#7d2181",
+                "value": 75
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 16,
+      "type": "gauge",
+      "title": "PM10 (peak over time range)",
+      "description": "Highest hourly PM10 in the selected time range, coloured by EAQI band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT max(pm10) AS \"PM10\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "decimals": 1,
+          "min": 0,
+          "max": 200,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 50
+              },
+              {
+                "color": "#960032",
+                "value": 100
+              },
+              {
+                "color": "#7d2181",
+                "value": 150
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "European AQI",
+      "description": "Hourly European AQI. Background bands show the EAQI categories.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT measured_at AS time, european_aqi AS \"EAQI\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#50f0e6",
+                "value": null
+              },
+              {
+                "color": "#50ccaa",
+                "value": 20
+              },
+              {
+                "color": "#f0e641",
+                "value": 40
+              },
+              {
+                "color": "#ff5050",
+                "value": 60
+              },
+              {
+                "color": "#960032",
+                "value": 80
+              },
+              {
+                "color": "#7d2181",
+                "value": 100
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 5,
+            "showPoints": "auto",
+            "spanNulls": 7200000,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Particulate matter",
+      "description": "Hourly PM2.5 and PM10 concentrations (μg/m³).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "air-quality-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "air-quality-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT measured_at AS time, pm2_5 AS \"PM2.5\", pm10 AS \"PM10\"\nFROM air_quality_measurements\nWHERE $__timeFilter(measured_at) AND concat(latitude, ',', longitude) = '${location}'\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 5,
+            "showPoints": "auto",
+            "spanNulls": 7200000,
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}

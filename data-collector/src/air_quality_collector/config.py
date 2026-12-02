@@ -46,6 +46,12 @@ class Settings:
     json_filename: str = "air_quality.json"
     xml_filename: str = "air_quality.xml"
     log_level: str = "INFO"
+    # PostgreSQL history. An empty host disables it: only the files are written.
+    postgres_host: str = ""
+    postgres_port: int = 5432
+    postgres_db: str = "air_quality"
+    postgres_user: str = "air_quality"
+    postgres_password: str = ""
 
     @property
     def json_path(self) -> Path:
@@ -73,4 +79,11 @@ class Settings:
             json_filename=_text(env, "JSON_FILENAME", d.json_filename),
             xml_filename=_text(env, "XML_FILENAME", d.xml_filename),
             log_level=_text(env, "LOG_LEVEL", d.log_level).upper(),
+            postgres_host=_text(env, "POSTGRES_HOST", d.postgres_host),
+            postgres_port=int(
+                _number(env, "POSTGRES_PORT", d.postgres_port, minimum=1, maximum=65535)
+            ),
+            postgres_db=_text(env, "POSTGRES_DB", d.postgres_db),
+            postgres_user=_text(env, "POSTGRES_USER", d.postgres_user),
+            postgres_password=env.get("POSTGRES_PASSWORD", d.postgres_password),
         )

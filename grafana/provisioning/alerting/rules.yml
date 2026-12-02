@@ -1,0 +1,134 @@
+# Alert rules, checked every 5 minutes: each fires when the latest stored value
+# goes above the start of the EAQI "moderate" band (EAQI 40, PM2.5 20, PM10 40 μg/m³).
+# The latest-value gauges on the dashboard state these thresholds; keep them in step.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: air-quality
+    folder: Air quality
+    interval: 5m
+    rules:
+      - uid: eaqi-above-40
+        title: EAQI above 40
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: air-quality-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT european_aqi AS "EAQI"
+                FROM air_quality_measurements
+                ORDER BY measured_at DESC
+                LIMIT 1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [40] }
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Latest EAQI is {{ $values.B }} (threshold 40)"
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: Email me
+      - uid: pm2-5-above-20
+        title: PM2.5 above 20 μg/m³
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: air-quality-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT pm2_5 AS "PM2.5"
+                FROM air_quality_measurements
+                ORDER BY measured_at DESC
+                LIMIT 1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [20] }
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Latest PM2.5 is {{ $values.B }} μg/m³ (threshold 20 μg/m³)"
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: Email me
+      - uid: pm10-above-40
+        title: PM10 above 40 μg/m³
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: air-quality-postgres
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                SELECT pm10 AS "PM10"
+                FROM air_quality_measurements
+                ORDER BY measured_at DESC
+                LIMIT 1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [40] }
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Latest PM10 is {{ $values.B }} μg/m³ (threshold 40 μg/m³)"
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: Email me

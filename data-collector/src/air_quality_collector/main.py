@@ -10,15 +10,17 @@ import time
 
 from air_quality_collector.client import FetchError, build_url, fetch_raw
 from air_quality_collector.config import ConfigError, Settings
+from air_quality_collector.database import Database, DatabaseError
 from air_quality_collector.storage import PayloadError, convert_json_to_xml, save_raw_json
 
 log = logging.getLogger("air_quality_collector")
 
 
-def collect_once(settings: Settings) -> bool:
-    """Run one fetch -> JSON -> XML cycle. Returns True on success.
+def collect_once(settings: Settings, database: Database | None = None) -> bool:
+    """Run one fetch -> JSON -> XML (-> PostgreSQL) cycle. Returns True on success.
 
-    A failed cycle leaves the previous files in place.
+    A failed cycle leaves the previous files in place. The database is written
+    last, so a database failure never affects the files.
     """
     try:
         raw = fetch_raw(settings)
@@ -31,14 +33,20 @@ def collect_once(settings: Settings) -> bool:
         log.error("could not write output files: %s", exc)
         return False
     log.info("collected %s", " ".join(f"{k}={v}" for k, v in values.items()))
+    if database is not None:
+        try:
+            database.save(values)
+        except DatabaseError as exc:
+            log.error("files updated, but storing in PostgreSQL failed: %s", exc)
+            return False
     return True
 
 
-def run(settings: Settings, stop: threading.Event) -> None:
+def run(settings: Settings, stop: threading.Event, database: Database | None = None) -> None:
     interval = settings.poll_interval_seconds
     next_run = time.monotonic()
     while not stop.is_set():
-        collect_once(settings)
+        collect_once(settings, database)
         # Fixed-rate schedule: a slow request does not push later polls back.
         next_run += interval
         delay = next_run - time.monotonic()
@@ -72,7 +80,22 @@ def main() -> int:
         settings.json_path,
         settings.xml_path,
     )
-    run(settings, stop)
+    database = Database(settings) if settings.postgres_host else None
+    if database is None:
+        log.info("POSTGRES_HOST is not set: history is not stored in PostgreSQL")
+    else:
+        log.info(
+            "history -> postgresql://%s@%s:%d/%s",
+            settings.postgres_user,
+            settings.postgres_host,
+            settings.postgres_port,
+            settings.postgres_db,
+        )
+    try:
+        run(settings, stop, database)
+    finally:
+        if database is not None:
+            database.close()
     log.info("stopped")
     return 0
 

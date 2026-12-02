@@ -1,0 +1,13 @@
+# Loads every dashboard JSON under /etc/grafana/dashboards (mounted read-only).
+# Edits made in the UI cannot be saved: change the JSON file instead.
+apiVersion: 1
+
+providers:
+  - name: air-quality
+    folder: Air quality
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

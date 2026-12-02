@@ -1,0 +1,19 @@
+# Provisioned on every Grafana start. $VARS are expanded from the Grafana
+# container's environment (see docker-compose.yml), which takes them from .env.
+apiVersion: 1
+
+datasources:
+  - name: Air quality (PostgreSQL)
+    uid: air-quality-postgres
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: $POSTGRES_USER
+    secureJsonData:
+      password: $POSTGRES_PASSWORD
+    jsonData:
+      database: $POSTGRES_DB
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+    isDefault: true
+    editable: false

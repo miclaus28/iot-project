@@ -1,0 +1,21 @@
+# Where alert emails go. $GRAFANA_ALERT_EMAIL comes from .env via docker-compose.yml.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Email me
+    receivers:
+      - uid: air-quality-email
+        type: email
+        settings:
+          addresses: $GRAFANA_ALERT_EMAIL
+          singleEmail: true
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: Email me
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

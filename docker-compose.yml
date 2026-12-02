@@ -9,8 +9,14 @@ services:
     environment:
       # Path inside the container; the volume below is mounted here.
       DATA_DIR: /data
+      # Compose service name of the database below; credentials come from .env.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     volumes:
       - air_quality_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "air-quality-healthcheck"]
       interval: 30s
@@ -18,7 +24,73 @@ services:
       retries: 3
       start_period: 20s
 
+  postgres:
+    image: postgres:17-alpine
+    container_name: air-quality-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    ports:
+      - "5432:5432"
+
+  grafana:
+    image: grafana/grafana-oss:12.1.1
+    container_name: air-quality-grafana
+    restart: unless-stopped
+    environment:
+      # Admin login for the web UI; set these in .env (defaults: admin / admin,
+      # and Grafana asks to change the password on the first login).
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      # Served under /grafana on host port GRAFANA_PORT, e.g. http://192.168.56.10:3002/grafana/.
+      # GRAFANA_DOMAIN only matters for absolute links Grafana generates.
+      GF_SERVER_DOMAIN: ${GRAFANA_DOMAIN:-localhost}
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:${GRAFANA_PORT:-3002}/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/air-quality.json
+      # Outgoing alert email through Gmail; credentials from .env.
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: smtp.gmail.com:587
+      GF_SMTP_USER: ${GRAFANA_SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${GRAFANA_SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${GRAFANA_SMTP_USER:-}
+      GF_SMTP_FROM_NAME: Air quality alerts
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
+      # Expanded by grafana/provisioning/alerting/*.yml.
+      GRAFANA_ALERT_EMAIL: ${GRAFANA_ALERT_EMAIL:-}
+      # Expanded by grafana/provisioning/datasources/postgres.yml.
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/grafana/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    ports:
+      - "${GRAFANA_PORT:-3002}:3000"
+
 volumes:
+  postgres_data:
+  grafana_data:
   # Other services in the stack can mount this (read-only) to consume the files:
   #   volumes:
   #     - air_quality_data:/data:ro

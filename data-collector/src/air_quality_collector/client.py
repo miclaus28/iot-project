@@ -26,10 +26,29 @@ def build_url(settings: Settings) -> str:
     return f"{settings.api_url}?{query}"
 
 
+def build_history_url(settings: Settings, past_days: int) -> str:
+    """Hourly values for the last `past_days` days plus today (incl. today's forecast hours)."""
+    query = urllib.parse.urlencode(
+        {
+            "latitude": settings.latitude,
+            "longitude": settings.longitude,
+            "hourly": ",".join(PARAMETERS),
+            "past_days": past_days,
+            "forecast_days": 1,
+        },
+        safe=",",
+    )
+    return f"{settings.api_url}?{query}"
+
+
 def fetch_raw(settings: Settings) -> bytes:
     """Return the response body exactly as the API sent it."""
+    return fetch_url(build_url(settings), settings)
+
+
+def fetch_url(url: str, settings: Settings) -> bytes:
     request = urllib.request.Request(
-        build_url(settings),
+        url,
         headers={"Accept": "application/json", "User-Agent": "air-quality-collector/0.1"},
     )
     try:
